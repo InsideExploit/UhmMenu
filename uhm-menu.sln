@@ -1,0 +1,21 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.10.36231.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "uhm-menu", "uhm-menu.vcxproj", "{7D3B1E2A-5C64-4F1B-9A2E-3C8D6F0B1A47}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Development|x64 = Development|x64
+		Production|x64 = Production|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7D3B1E2A-5C64-4F1B-9A2E-3C8D6F0B1A47}.Development|x64.ActiveCfg = Development|x64
+		{7D3B1E2A-5C64-4F1B-9A2E-3C8D6F0B1A47}.Development|x64.Build.0 = Development|x64
+		{7D3B1E2A-5C64-4F1B-9A2E-3C8D6F0B1A47}.Production|x64.ActiveCfg = Production|x64
+		{7D3B1E2A-5C64-4F1B-9A2E-3C8D6F0B1A47}.Production|x64.Build.0 = Production|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
