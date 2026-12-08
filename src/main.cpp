@@ -10,6 +10,8 @@
 #include "utils/controls/controls.hpp"
 #include "utils/creation/creation.hpp"
 #include "features/spawner/spawner.hpp"
+#include "features/teleport/teleport.hpp"
+#include "features/world/world.hpp"
 #include "utils/draw/draw.hpp"
 #include "utils/font/font.hpp"
 #include "utils/game/game.hpp"
@@ -154,6 +156,12 @@ static bool init(HMODULE module)
         return false;
 
     if (!spawner::get().init())
+        return false;
+
+    if (!world::get().init())
+        return false;
+
+    if (!teleport::get().init())
         return false;
 
     if (!creation::get().init())

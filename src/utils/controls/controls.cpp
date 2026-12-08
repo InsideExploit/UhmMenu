@@ -25,21 +25,22 @@ bool controls::init()
 {
     m_actions.clear();
 
-    // kept enabled: movement, camera, sprint, jump, combat
+    // kept enabled: movement, camera, sprint, combat
     const char* free_actions[] =
     {
         "INPUT_MOVE_LR", "INPUT_MOVE_UD", "INPUT_MOVE_UP_ONLY", "INPUT_MOVE_DOWN_ONLY", "INPUT_MOVE_LEFT_ONLY", "INPUT_MOVE_RIGHT_ONLY",
         "INPUT_LOOK_LR", "INPUT_LOOK_UD", "INPUT_LOOK_UP_ONLY", "INPUT_LOOK_DOWN_ONLY", "INPUT_LOOK_LEFT_ONLY", "INPUT_LOOK_RIGHT_ONLY",
-        "INPUT_SPRINT", "INPUT_JUMP", "INPUT_DUCK", "INPUT_ATTACK", "INPUT_AIM", "INPUT_RELOAD", "INPUT_COVER", "INPUT_LOOK_BEHIND",
+        "INPUT_SPRINT", "INPUT_DUCK", "INPUT_ATTACK", "INPUT_AIM", "INPUT_RELOAD", "INPUT_COVER", "INPUT_LOOK_BEHIND",
         "INPUT_VEH_MOVE_LR", "INPUT_VEH_MOVE_UD", "INPUT_VEH_ACCELERATE", "INPUT_VEH_BRAKE", "INPUT_VEH_HANDBRAKE", "INPUT_VEH_HORN",
         "INPUT_VEH_LOOK_BEHIND", "INPUT_VEH_AIM", "INPUT_VEH_ATTACK", "INPUT_VEH_ATTACK2", "INPUT_VEH_DUCK",
         "INPUT_MELEE_ATTACK_LIGHT", "INPUT_MELEE_ATTACK_HEAVY", "INPUT_MELEE_ATTACK_ALTERNATE", "INPUT_MELEE_BLOCK",
         "INPUT_NEXT_CAMERA", "INPUT_SPECIAL_ABILITY", "INPUT_SPECIAL_ABILITY_SECONDARY", "INPUT_DIVE",
     };
 
-    // blocked while the menu is open: phone, frontend, interaction, wheels, enter and pickups
+    // blocked while the menu is open: jump, phone, frontend, interaction, wheels, enter and pickups
     const char* blocked_actions[] =
     {
+        "INPUT_JUMP",
         "INPUT_PHONE", "INPUT_CELLPHONE_UP", "INPUT_CELLPHONE_DOWN", "INPUT_CELLPHONE_LEFT", "INPUT_CELLPHONE_RIGHT",
         "INPUT_CELLPHONE_SELECT", "INPUT_CELLPHONE_CANCEL", "INPUT_CELLPHONE_OPTION", "INPUT_CELLPHONE_EXTRA_OPTION",
         "INPUT_CELLPHONE_SCROLL_FORWARD", "INPUT_CELLPHONE_SCROLL_BACKWARD",

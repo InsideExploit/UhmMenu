@@ -82,6 +82,8 @@
     <ClCompile Include="src\features\vehicle\vehicle.cpp" />
     <ClCompile Include="src\features\weapon\weapon.cpp" />
     <ClCompile Include="src\features\spawner\spawner.cpp" />
+    <ClCompile Include="src\features\teleport\teleport.cpp" />
+    <ClCompile Include="src\features\world\world.cpp" />
     <ClCompile Include="src\utils\creation\creation.cpp" />
     <ClCompile Include="src\utils\console\console.cpp" />
     <ClCompile Include="src\utils\controls\controls.cpp" />
@@ -106,6 +108,10 @@
     <ClInclude Include="src\features\weapon\weapon.hpp" />
     <ClInclude Include="src\features\spawner\spawner.hpp" />
     <ClInclude Include="src\features\weapon\weapon_list.hpp" />
+    <ClInclude Include="src\features\teleport\teleport.hpp" />
+    <ClInclude Include="src\features\teleport\teleport_catalog.hpp" />
+    <ClInclude Include="src\features\world\world.hpp" />
+    <ClInclude Include="src\features\world\weather_list.hpp" />
     <ClInclude Include="src\utils\creation\creation.hpp" />
     <ClInclude Include="src\utils\hash\hash.hpp" />
     <ClInclude Include="src\utils\console\console.hpp" />

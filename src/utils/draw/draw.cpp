@@ -65,6 +65,25 @@ bool draw::rect(float x, float y, float width, float height, color fill)
     return true;
 }
 
+float draw::arrow(float x, float y, float height, color fill, bool up)
+{
+    constexpr int32_t rows = 12;
+
+    float width = height * 1.3f / m_aspect;
+    float row_height = height / rows;
+
+    // a stack of thin rects, each one narrower than the last, so no glyph or rotation is needed
+    for (int32_t index = 0; index < rows; ++index)
+    {
+        float scale = up ? static_cast<float>(index + 1) / rows : static_cast<float>(rows - index) / rows;
+        float row_width = width * scale;
+
+        rect(x - row_width * 0.5f, y + row_height * index, row_width, row_height, fill);
+    }
+
+    return width;
+}
+
 float draw::text_width(const char* value, float height)
 {
     font& typeface = font::get();
