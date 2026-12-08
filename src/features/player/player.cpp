@@ -739,24 +739,6 @@ void player::clear_suspects()
     invoker.call_void(native_id::clear_player_wanted_level, target);
 }
 
-void player::config_flag_on()
-{
-    entity_ref target = ped();
-    if (!target.valid())
-        return;
-
-    natives::get().call_void(native_id::set_ped_config_flag, target, m_config_flag, true);
-}
-
-void player::config_flag_off()
-{
-    entity_ref target = ped();
-    if (!target.valid())
-        return;
-
-    natives::get().call_void(native_id::set_ped_config_flag, target, m_config_flag, false);
-}
-
 bool player::change_model(uint64_t model)
 {
     natives& invoker = natives::get();

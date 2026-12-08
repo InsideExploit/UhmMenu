@@ -31,8 +31,6 @@ public:
     void clear_wanted();
     void clear_suspects();
 
-    void config_flag_on();
-    void config_flag_off();
 
     void use_nearest_ped_model();
     void use_aimed_ped_model();
@@ -70,7 +68,6 @@ public:
     bool m_proof_melee = false;
     bool m_proof_drown = false;
 
-    int32_t m_config_flag = 0;
 
 private:
     player() = default;
