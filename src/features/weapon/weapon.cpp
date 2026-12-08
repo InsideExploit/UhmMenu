@@ -6,12 +6,28 @@
 #include "utils/hash/hash.hpp"
 #include "features/player/player.hpp"
 #include "utils/console/console.hpp"
+#include "utils/game/game.hpp"
 
 #define RAY_LENGTH 400.0f
 #define DEG_TO_RAD 0.0174532925f
 #define EXPLOSION_DAMAGE 1.0f
 #define EXPLOSION_SHAKE 0.3f
 #define FIRE_INTERVAL 6
+#define EQUIP_WAIT_FRAMES 300
+
+// 1.0.2.1 offset of the explosion type count, types past it fall back to an empty record
+#define EXPLOSION_COUNT_RVA 0x099AB9A8
+
+// 1.0.2.1 offsets of the gates the give item creator checks before it accepts a request
+#define ENTITY_FROM_REF_RVA 0x0526E340
+#define INVENTORY_LOOKUP_RVA 0x004DD470
+#define ITEM_DEFINITION_RVA 0x00081790
+#define PED_REMOVED_RVA 0x04E59120
+
+using entity_from_ref_fn = uint8_t* (*)(const entity_ref* reference);
+using inventory_lookup_fn = void* (*)(uint32_t index);
+using item_definition_fn = void* (*)(uint32_t key);
+using ped_removed_fn = bool (*)(uint32_t index);
 
 weapon& weapon::get()
 {
@@ -101,6 +117,9 @@ void weapon::tick()
     if (!ped.valid())
         return;
 
+    if (m_equip_hash != 0)
+        watch_equip(ped);
+
     if (m_infinite_clip != m_infinite_clip_applied)
     {
         invoker.call_void(native_id::set_ped_infinite_ammo_clip, ped, m_infinite_clip);
@@ -162,7 +181,23 @@ void weapon::tick()
         return;
 
     if (explode_now)
+    {
+        // the game only knows the types its explosion data defines, anything past the count is clamped
+        uint16_t* count = reinterpret_cast<uint16_t*>(game::get().rva_to_address(EXPLOSION_COUNT_RVA));
+        int32_t known = count ? *count : 0;
+
+        if (known <= 0)
+        {
+            console::get().log(log_level::warn, "the game has no explosion types loaded yet");
+            return;
+        }
+
+        if (m_explosion_type >= known)
+            m_explosion_type = known - 1;
+
+        console::get().field("explosion", "type %d of %d at %.1f %.1f %.1f", m_explosion_type, known, hit.x, hit.y, hit.z);
         invoker.call_void(native_id::add_explosion, hit, m_explosion_type, EXPLOSION_DAMAGE, true, false, EXPLOSION_SHAKE);
+    }
 
     if (burn_now)
         invoker.call<int32_t>(native_id::start_script_fire, hit, 1.0f, "", 0.0f, 0);
@@ -205,84 +240,118 @@ void weapon::holster()
     natives::get().call_void(native_id::hide_ped_weapons, ped, 0, true);
 }
 
-const char* weapon::describe_weapon(int32_t index)
+// reports which of the give item creator's gates turned the request away
+static void describe_give_gate(entity_ref ped, const weapon_entry& entry)
 {
-    if (index < 0 || index >= g_weapon_count)
-        return "?";
+    game& title = game::get();
+    console& out = console::get();
 
-    return g_weapons[index].m_label;
+    auto entity_from_ref = reinterpret_cast<entity_from_ref_fn>(title.rva_to_address(ENTITY_FROM_REF_RVA));
+    auto inventory_lookup = reinterpret_cast<inventory_lookup_fn>(title.rva_to_address(INVENTORY_LOOKUP_RVA));
+    auto item_definition = reinterpret_cast<item_definition_fn>(title.rva_to_address(ITEM_DEFINITION_RVA));
+    auto ped_removed = reinterpret_cast<ped_removed_fn>(title.rva_to_address(PED_REMOVED_RVA));
+
+    if (!entity_from_ref || !inventory_lookup || !item_definition || !ped_removed)
+        return;
+
+    uint32_t key = joaat(entry.m_spec);
+    out.field("item", "%s = 0x%08X", entry.m_spec, key);
+
+    uint8_t* entity = entity_from_ref(&ped);
+    if (!entity)
+    {
+        out.field("ped entity", "not found for 0x%016llX%016llX", ped.m_high, ped.m_low);
+        return;
+    }
+
+    uint32_t index = *reinterpret_cast<uint32_t*>(entity + 156);
+    out.field("ped entity", "0x%p index 0x%X removed %u inventory 0x%p", entity, index, ped_removed(index), inventory_lookup(index));
+
+    void* definition = item_definition(key);
+    if (definition)
+        out.field("item definition", "0x%p", definition);
+    else
+        out.field("item definition", "the game has no item with that key");
 }
 
-// hands a weapon over: through its loadout when the game data has one that holds just that weapon,
-// otherwise through the async give item native once the game has shown how it calls it
+// hands a weapon over through the game's own async give item call, falling back to a loadout that holds it
 static bool give_weapon(entity_ref ped, const weapon_entry& entry)
 {
     natives& invoker = natives::get();
+    creation& learner = creation::get();
+    console& out = console::get();
 
-    if (entry.m_loadout)
+    uint32_t key = joaat(entry.m_spec);
+    out.field("weapon", "%s = 0x%08X", entry.m_spec, key);
+
+    if (learner.learned(creation_kind::give_item))
     {
-        invoker.call_void(native_id::give_weapon_collection_to_ped, ped, joaat(entry.m_loadout), joaat("loadout"));
-        return true;
+        captured_call replay = learner.call(creation_kind::give_item);
+
+        // cells 2 to 7 form the 48 byte item block: the item hash sits at block offset 0x10, the amount mode
+        // at 0x18 and the amount at 0x1C stay as the game sent them so the weapon arrives with its default load
+        if (replay.m_argc >= 10)
+        {
+            replay.m_args[0] = ped.m_low;
+            replay.m_args[1] = ped.m_high;
+            replay.m_args[4] = (replay.m_args[4] & 0xFFFFFFFF00000000ull) | key;
+
+            if (learner.replay(creation_kind::give_item, replay.m_args, replay.m_argc) != nullptr)
+                return true;
+
+            describe_give_gate(ped, entry);
+        }
+    }
+    else
+    {
+        out.log(log_level::warn, "the game has not shown its give item call yet");
     }
 
-    creation& learner = creation::get();
-    if (!learner.learned(creation_kind::give_item))
+    if (!entry.m_loadout)
         return false;
 
-    captured_call replay = learner.call(creation_kind::give_item);
-    if (replay.m_argc < 10)
-        return false;
-
-    // cells 2 to 7 form the 48 byte item block: the item hash sits at block offset 0x10, the count at 0x18
-    replay.m_args[0] = ped.m_low;
-    replay.m_args[1] = ped.m_high;
-    replay.m_args[4] = (replay.m_args[4] & 0xFFFFFFFF00000000ull) | joaat(entry.m_spec);
-    replay.m_args[5] = (replay.m_args[5] & 0xFFFFFFFF00000000ull) | 1ull;
-
-    native_handler handler = invoker.find(native_id::vi_give_item_to_ped_async);
-    if (!handler)
-        return false;
-
-    uint64_t result[2] = {};
-    native_context context {};
-    context.m_args = replay.m_args;
-    context.m_result = result;
-    context.m_arg_count = replay.m_argc;
-    context.m_result_count = 1;
-    handler(&context);
-
+    out.field("loadout", "%s", entry.m_loadout);
+    invoker.call_void(native_id::give_weapon_collection_to_ped, ped, joaat(entry.m_loadout), joaat("loadout"));
     return true;
 }
 
-void weapon::give_selected()
-{
-    entity_ref ped = player::get().ped();
-    if (!ped.valid() || m_selected < 0 || m_selected >= g_weapon_count)
-        return;
-
-    const weapon_entry& entry = g_weapons[m_selected];
-
-    if (!give_weapon(ped, entry))
-        console::get().log(log_level::warn, "%s has no loadout and the game has not shown its give item call yet", entry.m_label);
-}
-
-void weapon::equip_selected()
-{
-    entity_ref ped = player::get().ped();
-    if (!ped.valid() || m_selected < 0 || m_selected >= g_weapon_count)
-        return;
-
-    natives::get().call_void(native_id::set_current_ped_weapon, ped, joaat(g_weapons[m_selected].m_spec), true, 0, false, false, 0);
-}
-
-void weapon::give_all()
+void weapon::give_and_equip(const weapon_entry& entry)
 {
     entity_ref ped = player::get().ped();
     if (!ped.valid())
         return;
 
-    for (int32_t index = 0; index < g_weapon_count; ++index)
-        give_weapon(ped, g_weapons[index]);
+    if (m_equip_hash != 0)
+        return;
+
+    if (!give_weapon(ped, entry))
+    {
+        console::get().log(log_level::warn, "%s could not be given", entry.m_label);
+        return;
+    }
+
+    m_equip_hash = joaat(entry.m_spec);
+    m_equip_waited = 0;
+}
+
+void weapon::watch_equip(entity_ref ped)
+{
+    natives& invoker = natives::get();
+
+    if (current_hash(ped) == m_equip_hash)
+    {
+        console::get().log(log_level::ok, "weapon 0x%08X equipped", m_equip_hash);
+        m_equip_hash = 0;
+        return;
+    }
+
+    invoker.call_void(native_id::set_current_ped_weapon, ped, static_cast<uint64_t>(m_equip_hash), true, 0, false, false, 0);
+
+    if (++m_equip_waited >= EQUIP_WAIT_FRAMES)
+    {
+        console::get().log(log_level::warn, "weapon 0x%08X never showed up in hand", m_equip_hash);
+        m_equip_hash = 0;
+    }
 }
 
 void weapon::remove_all_weapons()

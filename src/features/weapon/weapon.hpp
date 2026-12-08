@@ -4,6 +4,8 @@
 
 #include "utils/natives/natives.hpp"
 
+struct weapon_entry;
+
 class weapon
 {
 public:
@@ -20,15 +22,14 @@ public:
     void remove_all_ammo();
     void holster();
 
-    // the weapon list: give or equip the selected entry, give everything, strip everything
-    void give_selected();
-    void equip_selected();
-    void give_all();
+    // hands the weapon over and puts it in the player's hands once the game has delivered it
+    void give_and_equip(const weapon_entry& entry);
     void remove_all_weapons();
 
-    static const char* describe_weapon(int32_t index);
-
-    int32_t m_selected = 0;
+    inline bool busy() const
+    {
+        return m_equip_hash != 0;
+    }
 
     bool m_infinite_clip = false;
     bool m_infinite_ammo = false;
@@ -50,10 +51,15 @@ private:
 
     uint64_t current_hash(entity_ref ped);
 
+    // keeps asking for the pending weapon until it is in hand or the wait runs out
+    void watch_equip(entity_ref ped);
+
     bool m_infinite_clip_applied = false;
     bool m_fire_blanks_applied = false;
     bool m_damage_modifier_applied = false;
     int32_t m_damage_multiplier_applied = 0;
     bool m_was_shooting = false;
     uint32_t m_fire_frame = 0;
+    uint32_t m_equip_hash = 0;
+    int32_t m_equip_waited = 0;
 };
