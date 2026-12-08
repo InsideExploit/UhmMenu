@@ -36,6 +36,14 @@ public:
     bool learned(creation_kind kind) const;
     const captured_call& call(creation_kind kind) const;
 
+    // calls the creator with a replayed argument block and returns the task object, null when the game refused it
+    void* replay(creation_kind kind, uint64_t* args, int32_t argc);
+
+    // state byte of a task object, final from task_state_final up; the result cells follow the header
+    static constexpr int32_t task_state_offset = 18;
+    static constexpr int32_t task_state_final = 5;
+    static constexpr int32_t task_result_offset = 40;
+
     uint32_t outfit(int32_t index) const;
 
     static constexpr int32_t max_outfits = 32;

@@ -7,6 +7,8 @@
 #include "utils/hooking/hooking.hpp"
 
 #define LEARNED_FILE L"uhm-menu-learned.ini"
+// cell holding the cancellation token of each creator, a pointer into the script heap of the session it was captured in
+static const int32_t g_cancel_cell[static_cast<int>(creation_kind::count)] = { 12, 12, 11, 8, 3 };
 
 static const char* kind_name(creation_kind kind)
 {
@@ -108,6 +110,52 @@ bool creation::learned(creation_kind kind) const
 const captured_call& creation::call(creation_kind kind) const
 {
     return m_calls[static_cast<int>(kind)];
+}
+
+void* creation::replay(creation_kind kind, uint64_t* args, int32_t argc)
+{
+    int index = static_cast<int>(kind);
+    int32_t cancel_cell = g_cancel_cell[index];
+
+    if (!args || argc <= cancel_cell)
+        return nullptr;
+
+    hook_entry& entry = m_hooks[index];
+
+    native_handler handler = entry.m_original ? entry.m_original : natives::get().find(entry.m_id);
+    if (!handler)
+        return nullptr;
+
+    // the engine dereferences the token, so the stale pointer becomes none; the ped creators carry a list pointer just before it
+    args[cancel_cell] = 0;
+
+    if (kind == creation_kind::ped || kind == creation_kind::ped_from_model)
+        args[cancel_cell - 1] = 0;
+
+    uint64_t result[2] = {};
+    native_context context {};
+    context.m_args = args;
+    context.m_result = result;
+    context.m_arg_count = argc;
+    context.m_result_count = 1;
+    handler(&context);
+
+    uint8_t* task = reinterpret_cast<uint8_t*>(result[0]);
+    if (!task)
+    {
+        console::get().log(log_level::warn, "the game returned no task for the %s request", kind_name(kind));
+        return nullptr;
+    }
+
+    uint8_t state = task[task_state_offset];
+
+    if (state >= task_state_final)
+    {
+        console::get().log(log_level::warn, "the game refused the %s request (task state %u)", kind_name(kind), state);
+        return nullptr;
+    }
+
+    return task;
 }
 
 uint32_t creation::outfit(int32_t index) const
